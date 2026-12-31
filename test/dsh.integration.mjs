@@ -4,7 +4,7 @@ import { mkdtemp, writeFile, readFile, rm, mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { createServer } from 'node:http'
+import { createServer, request as httpRequest } from 'node:http'
 
 // Point at an installed @deepseek-ai/dsh package. No live user profile is loaded.
 const host = process.env.DSH_TEST_HOST
@@ -38,6 +38,18 @@ test(`real DSH ${release}: settings persistence, activity, schedules and teardow
     } : { signal: AbortSignal.timeout(5000) })
     return { status: response.status, ...await response.json() }
   }
+  // Raw client: unlike fetch, it adds no Origin or Sec-Fetch-* headers of its own.
+  const putWith = (headers, section) => new Promise((ok, fail) => {
+    const req = httpRequest(origin + '/dsh-keep-awake/config', {
+      method: 'PUT', headers: { 'content-type': 'application/json', ...headers }, timeout: 5000,
+    }, res => {
+      res.resume()
+      res.on('end', () => ok(res.statusCode))
+    })
+    req.on('timeout', () => req.destroy(new Error('request timed out')))
+    req.on('error', fail)
+    req.end(JSON.stringify({ section }))
+  })
   const rows = [
     ...['cordis-plugin-timer', 'dsh-config-editor', 'dsh-settings', 'dsh-jobs-local'].map(name => ({ id: name, name: pathToFileURL(packageFile(name)).href })),
     { id: 'dsh-keep-awake', name: pathToFileURL(resolve('lib/index.js')).href, config: { graceMs: 1000 } },
@@ -67,6 +79,22 @@ test(`real DSH ${release}: settings persistence, activity, schedules and teardow
     assert.equal((await request({ graceMs: 2000 }, revision)).status, 409)
     assert.equal((await request({ unknown: true })).status, 400)
     assert.match(await readFile(patchPath, 'utf8'), /preventDisplaySleep/)
+    // DSH Desktop forwards with Origin and Sec-Fetch-Site both stripped (#2).
+    assert.equal(await putWith({}, { manualHold: true }), 200)
+    assert.equal((await request()).manualHold, true)
+    assert.equal(await putWith({ 'sec-fetch-site': 'same-origin' }, { manualHold: false }), 200)
+    assert.equal((await request()).manualHold, false)
+    for (const headers of [
+      { origin: 'http://evil.example' },
+      { origin: 'null' },
+      { origin: 'http://evil.example', 'sec-fetch-site': 'same-origin' },
+      { 'sec-fetch-site': 'cross-site' },
+      { 'sec-fetch-site': 'same-site' },
+      { host: 'evil.example' },
+    ]) {
+      assert.equal(await putWith(headers, { manualHold: true }), 403, JSON.stringify(headers))
+    }
+    assert.equal((await request()).manualHold, false)
     agents.push({ sessionId: 'controlled-agent', status: 'running' })
     state = await request()
     assert.equal(state.runningAgents, 1)

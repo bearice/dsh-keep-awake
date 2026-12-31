@@ -6,7 +6,7 @@
 
 任意 agent / subagent / 后台任务运行时阻止系统休眠 · 全部空闲后按宽限期自动释放 · 手动保持唤醒 · 可选阻止屏幕关闭 · 可选：存在待执行定时任务时保持唤醒 · Windows / macOS / Linux · 设置持久化 · 多语言 Web 设置页
 
-[![version](https://img.shields.io/badge/version-0.6.0-4176E6)](https://github.com/bearice/dsh-keep-awake)
+[![version](https://img.shields.io/badge/version-0.6.1-4176E6)](https://github.com/bearice/dsh-keep-awake)
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![dsh](https://img.shields.io/badge/DeepSeek%20Harness-dsh--plugin-4176E6)](https://github.com/deepseek-ai/deepseek-harness)
 
@@ -79,6 +79,10 @@
 插件 0.6.0 修复了 DSH 0.4 将计时服务从 `timer` 改名为 `std:timer` 后插件一直等待依赖、无法激活的问题。轮询与宽限期改用 Node 原生计时器，插件卸载时清理轮询、取消宽限期并停止辅助进程；保留 0.2 / 0.3 兼容路径。Windows 辅助进程以隐藏窗口启动。
 
 本次在 Windows / Node 26.15.0 / DSH **0.4.0-rc.2** 上通过隔离集成测试：真实 Loader、settings/config-editor 与 jobs-local；验证设置落盘和重启恢复、volatile 更新不重挂、修订冲突、活动计数、后台任务、定时任务保温、宽限释放及卸载清理。Agent 和 schedule 使用受控输入，HTTP 路由由测试服务器承载；客户端注册与语言切换标签使用契约测试。本次未进行完整 Web 页面人工验收、macOS/Linux 实机测试或旧版宿主重跑。
+
+## DSH Desktop
+
+插件 0.6.1 修复了在 DSH Desktop 设置页修改任何选项都返回 403、显示"连接错误"的问题（[#2](https://github.com/bearice/dsh-keep-awake/issues/2)）。Desktop 校验页面来源后，会在转发给本机宿主前去掉 `Origin` 与 `Sec-Fetch-Site`；现在两者都缺失且连接来自本机回环地址时放行，跨站来源仍被拒绝。已在 Windows 的官方 Desktop **0.4.0-rc.2** 中实际点击验证手动保持、重启后恢复与宽限释放。
 
 ## 多语言
 

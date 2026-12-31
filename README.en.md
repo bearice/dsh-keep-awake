@@ -6,7 +6,7 @@
 
 Blocks OS sleep while any agent / subagent / background job runs · auto-release after a configurable grace period once idle · manual hold · optional display-on · optional: stay awake while scheduled tasks are pending · Windows / macOS / Linux · persisted settings · multilingual web settings page
 
-[![version](https://img.shields.io/badge/version-0.6.0-4176E6)](https://github.com/bearice/dsh-keep-awake)
+[![version](https://img.shields.io/badge/version-0.6.1-4176E6)](https://github.com/bearice/dsh-keep-awake)
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![dsh](https://img.shields.io/badge/DeepSeek%20Harness-dsh--plugin-4176E6)](https://github.com/deepseek-ai/deepseek-harness)
 
@@ -79,6 +79,10 @@ The only source change for the 0.3 line is how this plugin finds its own Loader 
 Plugin 0.6.0 fixes startup remaining pending after DSH 0.4 renamed the timer service from `timer` to `std:timer`. Polling and grace periods now use native Node timers, cleaned up together with the helper on plugin disposal. The 0.2 / 0.3 compatibility paths remain. Windows helpers launch with a hidden window.
 
 Verified on Windows / Node 26.15.0 / DSH **0.4.0-rc.2** using an isolated integration test with the real Loader, settings/config-editor and jobs-local: persisted edits and restart recovery, volatile updates without remounting, revision conflicts, activity counts, background jobs, scheduled-task holds, grace expiry and disposal. Agent and schedule inputs are controlled; a test HTTP server hosts the routes. Client registration and localized navigation labels have contract tests. Full browser acceptance, macOS/Linux execution and older host reruns were not performed in this upgrade.
+
+## DSH Desktop
+
+Plugin 0.6.1 fixes every settings change in DSH Desktop failing with 403 and a "connection error" badge ([#2](https://github.com/bearice/dsh-keep-awake/issues/2)). Desktop checks the page origin itself, then strips `Origin` and `Sec-Fetch-Site` before forwarding to the local Host; requests with neither header are now accepted over a loopback connection, while cross-site origins are still rejected. Verified by clicking through the official Windows Desktop **0.4.0-rc.2**: manual hold, recovery after restart, and grace release.
 
 ## Localization
 
