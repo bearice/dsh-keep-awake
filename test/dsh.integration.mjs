@@ -22,6 +22,8 @@ test(`real DSH ${release}: settings persistence, activity, schedules and teardow
   const routes = new Map()
   const agents = []
   const scheduled = []
+  let catalogReads = 0
+  let hasSchedule = true
   let ctx
   const server = createServer((req, res) => {
     const route = routes.get(req.url)
@@ -61,13 +63,16 @@ test(`real DSH ${release}: settings persistence, activity, schedules and teardow
     root.provide('profileContext', { name: 'test', dir, home, patchPath, installAnchor: host, cwd: dir, startedBundles: [], overlayPaths: [], runtimeVersion: release })
     root.provide('webServer', { register({ path, handler }) { routes.set(path, handler); return () => routes.delete(path) } })
     root.provide('agents', { list: () => agents })
-    root.provide('schedule', { catalog: async () => scheduled })
+    if (hasSchedule) root.provide('schedule', { catalog: async () => { catalogReads++; return scheduled } })
   })
   try {
     ctx = await start()
     let state = await request()
     assert.equal(state.persistent, true)
     assert.equal(state.settingsEntryId, 'dsh-keep-awake')
+    assert.equal(state.scheduleHold, false)
+    assert.equal(state.scheduleService, true, 'availability is reported while scheduleHold is off')
+    assert.equal(catalogReads, 0, 'tasks are not read while scheduleHold is off')
     assert.equal(ctx.settings.describe().find(r => r.ns === state.settingsEntryId).autoGenerate, false)
     const entry = [...ctx.loader.entries()].find(e => e.options.id === 'dsh-keep-awake')
     const fiber = entry.fiber
@@ -136,6 +141,9 @@ test(`real DSH ${release}: settings persistence, activity, schedules and teardow
     await new Promise(r => setTimeout(r, 100))
     assert.throws(() => process.kill(helperPid, 0), { code: 'ESRCH' })
     assert.equal(routes.size, 0)
+    hasSchedule = false
+    ctx = await start()
+    assert.equal((await request()).scheduleService, false)
   } catch (error) {
     console.error(error)
     throw error
