@@ -6,7 +6,7 @@
 
 任意 agent / subagent / 后台任务运行时阻止系统休眠 · 全部空闲后按宽限期自动释放 · 手动保持唤醒 · 可选阻止屏幕关闭 · 可选：存在待执行定时任务时保持唤醒 · Windows / macOS / Linux · 设置持久化 · 多语言 Web 设置页
 
-[![version](https://img.shields.io/badge/version-0.5.0-4176E6)](https://github.com/bearice/dsh-keep-awake)
+[![version](https://img.shields.io/badge/version-0.6.0-4176E6)](https://github.com/bearice/dsh-keep-awake)
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![dsh](https://img.shields.io/badge/DeepSeek%20Harness-dsh--plugin-4176E6)](https://github.com/deepseek-ai/deepseek-harness)
 
@@ -40,7 +40,7 @@
 - **后台任务**：`jobs.list()`（无归属任务）加上对每个活跃会话的 `jobs.list(sessionId)`，统计 `running`/`stopping` 的任务（覆盖 `run_in_background` 命令与后台 subagent 任务）；任务事件来自 `jobs.events.subscribe({ owners: 'all' }, ...)`
 - **定时任务（可选，默认关闭）**：开启 `scheduleHold` 后每轮重扫调用宿主的 `schedule` 服务读取 `catalog()`，统计 `status === 'active'` 的任务，存在则保持唤醒。`schedule/changed` 事件发在 schedule 服务自身的上下文、cordis 事件只向上冒泡，本插件订阅不到，因此该判定依赖 5 秒轮询——新建任务最迟一个轮询周期内进入保温，删除/暂停任务最迟一个周期后进入宽限释放
 
-检测到活动时通过 `subprocess` 服务启动一个平台辅助进程（树级终止，进程退出即释放休眠标志）：
+检测到活动时通过 Node `child_process.spawn()` 启动一个平台辅助进程（树级终止，进程退出即释放休眠标志）：
 
 | 平台 | 机制 |
 |---|---|
@@ -66,13 +66,19 @@
 
 | 项目 | 要求 |
 |---|---|
-| DSH | `>=0.2.0-rc.1 <0.4.0-0`（`engines.dsh`；开发验证于 `0.2.1-rc.2`，`scheduleHold` 及全量回归验证于 `0.2.1-rc.4`，0.3 线验证于 `0.3.0-rc.1`） |
+| DSH | `>=0.2.0-rc.1 <0.5.0-0`（`engines.dsh`；开发验证于 `0.2.1-rc.2`，`scheduleHold` 及全量回归验证于 `0.2.1-rc.4`，0.3 线验证于 `0.3.0-rc.1`） |
 | Node | `>=22.0.0`（插件自身要求；0.3 线宿主自身要求 Node `24.22.3` 或 `26.13.1`） |
 | `@deepseek-ai/schemastery` | `>=3.18.5 <4`（volatile 字段需要 3.18.5 起的 `.volatile()`；0.2 线宿主捆绑 3.18.5，0.3 线捆绑 3.20.0，行为一致） |
 
-`dsh.compatibility.dshReleases` 声明实际验证过的 `0.2.1-rc.2`、`0.2.1-rc.4` 与 `0.3.0-rc.1`。`scheduleHold` 依赖宿主的 `schedule` 服务（0.2 / 0.3 线均捆绑自带）；宿主没有该服务时选项惰性降级为无操作，设置页会提示。
+`dsh.compatibility.dshReleases` 声明实际验证过的 `0.2.1-rc.2`、`0.2.1-rc.4` 、`0.3.0-rc.1` 与 `0.4.0-rc.2`。`scheduleHold` 依赖宿主的 `schedule` 服务（0.2 / 0.3 线均捆绑自带）；宿主没有该服务时选项惰性降级为无操作，设置页会提示。
 
 0.3 线的唯一源码改动是取"本插件自己的 Loader 行 id"的方式：`Entry.id` 在 0.3 变成带路径前缀的（如 `include:dsh-keep-awake`），且 `entry.fiber` 不再等于插件 apply 时的 `ctx.fiber`，原先"扫 entries 找 fiber 相同者"会取不到行 id、设置页静默退回内存默认值。现在优先读 `ctx.fiber.entry.options.id`（与 `settings.describe()` 的 `ns` 同源），旧宿主仍走扫描回退。
+
+## DSH 0.4 升级
+
+插件 0.6.0 修复了 DSH 0.4 将计时服务从 `timer` 改名为 `std:timer` 后插件一直等待依赖、无法激活的问题。轮询与宽限期改用 Node 原生计时器，插件卸载时清理轮询、取消宽限期并停止辅助进程；保留 0.2 / 0.3 兼容路径。Windows 辅助进程以隐藏窗口启动。
+
+本次在 Windows / Node 26.15.0 / DSH **0.4.0-rc.2** 上通过隔离集成测试：真实 Loader、settings/config-editor 与 jobs-local；验证设置落盘和重启恢复、volatile 更新不重挂、修订冲突、活动计数、后台任务、定时任务保温、宽限释放及卸载清理。Agent 和 schedule 使用受控输入，HTTP 路由由测试服务器承载；客户端注册与语言切换标签使用契约测试。本次未进行完整 Web 页面人工验收、macOS/Linux 实机测试或旧版宿主重跑。
 
 ## 多语言
 
@@ -97,3 +103,13 @@ pnpm install
 
 - 本地开发建议以 `link:` 方式挂入 profile（见上方安装步骤），`node --check lib/*.js` 做语法校验
 - 包结构：`lib/index.js`（Host）、`lib/client.js`（Web 设置页）、`cordis.patch.yml`（挂载行）
+
+### 回归验证
+
+```powershell
+pnpm test
+$env:DSH_TEST_HOST = "<已安装的 @deepseek-ai/dsh 包目录>"
+pnpm run test:dsh
+```
+
+集成测试使用临时 profile，不读取或修改日常 profile。测试期间短暂启动防休眠辅助进程，结束时自动释放。

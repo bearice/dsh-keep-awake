@@ -1,6 +1,6 @@
 {
   "name": "dsh-keep-awake",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Prevent the OS from sleeping while any DSH agent, subagent, or background job runs (SetThreadExecutionState / caffeinate / systemd-inhibit), optionally while scheduled tasks are pending, with a web settings page",
   "type": "module",
   "main": "./lib/index.js",
@@ -27,7 +27,7 @@
   "license": "MIT",
   "engines": {
     "node": ">=22.0.0",
-    "dsh": ">=0.2.0-rc.1 <0.4.0-0"
+    "dsh": ">=0.2.0-rc.1 <0.5.0-0"
   },
   "keywords": [
     "deepseek-harness",
@@ -48,11 +48,12 @@
       "platform": "web"
     },
     "compatibility": {
-      "dsh": ">=0.2.0-rc.1 <0.4.0-0",
+      "dsh": ">=0.2.0-rc.1 <0.5.0-0",
       "dshReleases": {
         "0.2.1-rc.2": "compatible",
         "0.2.1-rc.4": "compatible",
-        "0.3.0-rc.1": "compatible"
+        "0.3.0-rc.1": "compatible",
+        "0.4.0-rc.2": "compatible"
       }
     }
   },
@@ -69,9 +70,13 @@
       "web"
     ],
     "compatibility": {
-      "dsh": ">=0.2.0-rc.1 <0.4.0-0",
+      "dsh": ">=0.2.0-rc.1 <0.5.0-0",
       "node": ">=22"
     },
     "permissions": {}
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "test:dsh": "node --test test/dsh.integration.mjs"
   }
 }
